@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>nexcrate-tofa-bridge</Name>
+  <Repository>ghcr.io/ldoctoru/nexcrate-tofa-bridge:latest</Repository>
+  <Registry>https://github.com/ldoctoru/nexcrate-tofa-bridge/pkgs/container/nexcrate-tofa-bridge</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/ldoctoru/nexcrate-tofa-bridge/issues</Support>
+  <Project>https://github.com/ldoctoru/nexcrate-tofa-bridge</Project>
+  <TemplateURL>https://raw.githubusercontent.com/ldoctoru/nexcrate-tofa-bridge/main/unraid/nexcrate-tofa-bridge.xml</TemplateURL>
+  <ReadMe>https://github.com/ldoctoru/nexcrate-tofa-bridge/blob/main/README.md</ReadMe>
+  <Icon>https://raw.githubusercontent.com/ldoctoru/nexcrate-tofa-bridge/main/unraid/icon.png</Icon>
+  <Overview>Lets the Tofa media server send its requests to nexcrate. Tofa sees a Radarr and a Sonarr; nexcrate's versions (HD, 4K) appear as quality profiles.&#xD;
+&#xD;
+Before you start: in nexcrate, create an API key with the scope request, and switch on Settings, System, Bazarr and Lingarr.&#xD;
+&#xD;
+Then in Tofa (Admin, Integrations) add Radarr at http://[your-server]:8586/radarr and Sonarr at http://[your-server]:8586/sonarr, both with your bridge API key.&#xD;
+&#xD;
+Unofficial: not affiliated with Tofa or nexcrate.</Overview>
+  <Category>MediaApp:Video Tools:Utilities</Category>
+  <ExtraSearchTerms>tofa nexcrate radarr sonarr requests bridge</ExtraSearchTerms>
+  <Requires>A running nexcrate and a running Tofa server.</Requires>
+  <ExtraParams>--user=99:100 --read-only --tmpfs /tmp --cap-drop=ALL --security-opt=no-new-privileges:true</ExtraParams>
+  <Config Name="Port" Target="8080" Default="8586" Mode="tcp" Description="Tofa connects to the bridge on this port." Type="Port" Display="always" Required="true" Mask="false">8586</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/nexcrate-tofa-bridge/data" Mode="rw" Description="The bridge's small database. Must be writable by user 99, group 100." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/nexcrate-tofa-bridge/data</Config>
+  <Config Name="nexcrate URL" Target="NEXCRATE_URL" Default="" Mode="" Description="For example http://192.168.1.10:8390" Type="Variable" Display="always" Required="true" Mask="false"></Config>
+  <Config Name="nexcrate API key" Target="NEXCRATE_API_KEY" Default="" Mode="" Description="A nexcrate key with the scope request. Add operate to remove downloads from Tofa." Type="Variable" Display="always" Required="true" Mask="true"></Config>
+  <Config Name="Bridge API key" Target="BRIDGE_API_KEY" Default="" Mode="" Description="Your own secret for Tofa, at least 16 characters. Create one with: openssl rand -hex 24" Type="Variable" Display="always" Required="true" Mask="true"></Config>
+  <Config Name="TMDB token" Target="TMDB_TOKEN" Default="" Mode="" Description="TMDB read access token or API key. Without it, new series cannot be requested; movies can." Type="Variable" Display="always" Required="false" Mask="true"></Config>
+  <Config Name="Movie folders" Target="MOVIE_ROOTS" Default="/data/media/movies" Mode="" Description="Movie library folders as nexcrate sees them inside its own container, comma separated." Type="Variable" Display="always" Required="false" Mask="false">/data/media/movies</Config>
+  <Config Name="Series folders" Target="SERIES_ROOTS" Default="/data/media/tv" Mode="" Description="Series library folders as nexcrate sees them inside its own container, comma separated." Type="Variable" Display="always" Required="false" Mask="false">/data/media/tv</Config>
+  <Config Name="Allow deleting files" Target="ALLOW_DELETE_FILES" Default="false|true" Mode="" Description="true: deleting a title in Tofa also moves its files into nexcrate's recycle bin." Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
+  <Config Name="Log level" Target="LOG_LEVEL" Default="info|debug|warning" Mode="" Description="How much the container log shows." Type="Variable" Display="advanced" Required="false" Mask="false">info</Config>
+</Container>

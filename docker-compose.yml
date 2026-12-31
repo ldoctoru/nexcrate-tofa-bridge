@@ -1,0 +1,25 @@
+# Tofa -> this bridge -> nexcrate. Values come from .env.
+services:
+  nexcrate-tofa-bridge:
+    image: ghcr.io/ldoctoru/nexcrate-tofa-bridge:latest
+    container_name: nexcrate-tofa-bridge
+    restart: unless-stopped
+    user: "${PUID:-99}:${PGID:-100}"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      TZ: ${TZ:-Europe/Bucharest}
+      NEXCRATE_URL: ${NEXCRATE_URL:?set NEXCRATE_URL in .env}
+      NEXCRATE_API_KEY: ${NEXCRATE_API_KEY:?set NEXCRATE_API_KEY in .env}
+      BRIDGE_API_KEY: ${BRIDGE_API_KEY:?set BRIDGE_API_KEY in .env}
+      TMDB_TOKEN: ${TMDB_TOKEN:-}
+      MOVIE_ROOTS: ${MOVIE_ROOTS:-}
+      SERIES_ROOTS: ${SERIES_ROOTS:-}
+      ALLOW_DELETE_FILES: ${ALLOW_DELETE_FILES:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "${BRIDGE_PORT:-8586}:8080"
+    volumes:
+      - ${APPDATA:-/mnt/user/appdata}/nexcrate-tofa-bridge/data:/data

@@ -1,0 +1,63 @@
+name: docker
+
+# Every push is built and started once; a tag v1.2.3 also publishes the image.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - name: Build for the test
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: bridge:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start it the way Unraid does
+        run: |
+          mkdir data && sudo chown 99:100 data
+          docker run -d --name bridge -p 8586:8080 -v "$PWD/data:/data" \
+            --user 99:100 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+            -e NEXCRATE_URL=http://127.0.0.1:1 -e NEXCRATE_API_KEY=test -e BRIDGE_API_KEY=0123456789abcdef bridge:test
+          curl -fsS --retry 15 --retry-delay 1 --retry-all-errors http://127.0.0.1:8586/healthz
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8586/check)" = 401
+          curl -fsS -H 'X-Api-Key: 0123456789abcdef' http://127.0.0.1:8586/radarr/api/v3/tag
+      - if: always()
+        run: docker logs bridge
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - if: startsWith(github.ref, 'refs/tags/v')
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+      - if: startsWith(github.ref, 'refs/tags/v')
+        name: Publish
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
