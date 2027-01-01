@@ -71,3 +71,7 @@ Reported as [DerKezorm/nexcrate#31](https://github.com/DerKezorm/nexcrate/issues
 `POST /api/v1/titles/series/{ref}/withdraw` without `series` changes nothing when only some seasons were requested:
 `writing.switch_off` returns early because the version's `watch_rule` is already `none` and `apply_rule("none")` always
 counts 0 watched episodes. The bridge names the seasons instead.
+
+## License
+
+[AGPL-3.0](LICENSE), the same as nexcrate.
