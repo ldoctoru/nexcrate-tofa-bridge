@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import re
 import time
+from collections import Counter
 from typing import Any
 
 import httpx
@@ -38,6 +39,8 @@ class Nexcrate:
         self._locks = {"movie": asyncio.Lock(), "series": asyncio.Lock()}
         self._paths: dict[str, tuple[float, list[dict[str, Any]], dict[int, str]]] = {}
         self.paths_off = False
+        self._filed: dict[int, tuple[str, dict[int, int]]] = {}
+        self._filed_slots = asyncio.Semaphore(4)
 
     async def call(self, method: str, path: str, *, json: Any = None, params: dict[str, Any] | None = None) -> Any:
         try:
@@ -149,6 +152,20 @@ class Nexcrate:
     async def episodes_with_files(self, version_row_id: int) -> list[dict[str, Any]]:
         found = await self._bazarr("series", "episode", {"seriesId": version_row_id})
         return [e for e in found if e.get("episodeFile")]
+
+    async def filed(self, version_row_id: int, version: dict[str, Any]) -> dict[int, int]:
+        """Episodes with a file by season, watched or not; /api/v1 counts the watched ones only.
+
+        Asked again only when what nexcrate says about the version changed.
+        """
+        state = repr(version)
+        kept = self._filed.get(version_row_id)
+        if kept is None or kept[0] != state:
+            async with self._filed_slots:
+                found = await self.episodes_with_files(version_row_id)
+            kept = (state, dict(Counter(e["seasonNumber"] for e in found)))
+            self._filed[version_row_id] = kept
+        return kept[1]
 
 
 class Tmdb:

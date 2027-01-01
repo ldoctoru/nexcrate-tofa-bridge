@@ -104,8 +104,19 @@ def movie(
     return out
 
 
+def with_files(counts: dict[str, int], files: int | None) -> tuple[int, int]:
+    """Sonarr's two counts: episodes with a file, and those plus the watched ones that aired without one."""
+    if files is None:
+        return counts["have"], counts["aired"]
+    return files, files + max(0, counts["aired"] - counts["have"])
+
+
 def series(
-    title: dict[str, Any], chosen: dict[str, Any] | None, root: str | None, place: dict[str, Any] | None = None
+    title: dict[str, Any],
+    chosen: dict[str, Any] | None,
+    root: str | None,
+    place: dict[str, Any] | None = None,
+    filed: dict[int, int] | None = None,
 ) -> dict[str, Any]:
     tvdb = ref_number(title, "tvdb")
     seasons = []
@@ -114,20 +125,23 @@ def series(
         row = next((v for v in season["versions"] if chosen and v["version_id"] == chosen["version_id"]), None)
         counts = row["counts"] if row else {"have": 0, "aired": 0}
         total += season["episodes"] if season["season"] else 0
+        have, of = with_files(counts, None if filed is None else filed.get(season["season"], 0))
         seasons.append(
             {
                 "seasonNumber": season["season"],
                 "monitored": bool(row and row["monitored"]),
                 "statistics": {
-                    "episodeFileCount": counts["have"],
-                    "episodeCount": counts["aired"],
+                    "episodeFileCount": have,
+                    "episodeCount": of,
                     "totalEpisodeCount": season["episodes"],
                     "sizeOnDisk": (row or {}).get("size_bytes") or 0,
-                    "percentOfEpisodes": percent(counts["have"], counts["aired"]),
+                    "percentOfEpisodes": percent(have, of),
                 },
             }
         )
     counts = ((chosen or {}).get("series") or {}).get("counts") or {"have": 0, "aired": 0}
+    # Without the specials, as nexcrate counts.
+    have, of = with_files(counts, None if filed is None else sum(n for s, n in filed.items() if s))
     block = title.get("series") or {}
     ended = (block.get("status") or "").casefold() in ("ended", "canceled", "cancelled")
     return {
@@ -143,11 +157,11 @@ def series(
         "seasons": seasons,
         "statistics": {
             "seasonCount": sum(1 for s in seasons if s["seasonNumber"]),
-            "episodeFileCount": counts["have"],
-            "episodeCount": counts["aired"],
+            "episodeFileCount": have,
+            "episodeCount": of,
             "totalEpisodeCount": total,
             "sizeOnDisk": (chosen or {}).get("size_bytes") or 0,
-            "percentOfEpisodes": percent(counts["have"], counts["aired"]),
+            "percentOfEpisodes": percent(have, of),
         },
         **_common(title, chosen, root, place),
     }

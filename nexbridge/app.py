@@ -114,7 +114,8 @@ class Conn:
         tvdb, tmdb = shapes.ref_number(title, "tvdb"), shapes.ref_number(title, "tmdb")
         if tvdb and tmdb:
             self.bridge.store.remember_tvdb(tmdb, tvdb)
-        return shapes.series(title, chosen, root, place)
+        filed = await self.bridge.nexcrate.filed(place["id"], chosen) if place and chosen else None
+        return shapes.series(title, chosen, root, place, filed)
 
     async def find(self, number: int) -> Json | None:
         ref = f"tmdb:{number}" if self.kind == "movie" else f"tvdb:{number}"
@@ -451,7 +452,7 @@ def number_in(term: str, source: str) -> int | None:
 async def listing(conn: Conn) -> list[Json]:
     roots, selected = await conn.roots(), conn.bridge.store.selected(conn.kind)
     places = await conn.places()
-    return [await conn.show(t, roots, selected, places) for t in await conn.everything()]
+    return list(await asyncio.gather(*(conn.show(t, roots, selected, places) for t in await conn.everything())))
 
 
 @movies.get("/movie")
