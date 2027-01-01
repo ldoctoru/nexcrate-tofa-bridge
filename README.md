@@ -64,9 +64,10 @@ nexcrate's versions (HD, 4K) appear as quality profiles. For a connection that o
 `docker logs nexcrate-tofa-bridge`. A line `Not supported: ...` is a call from Tofa the bridge does not know.
 Saving a connection in Tofa again registers its webhook anew.
 
-## Known nexcrate bug this works around (seen in 1.14.0)
+## nexcrate bug this works around (fixed in 1.14.1)
 
-Reported as [DerKezorm/nexcrate#31](https://github.com/DerKezorm/nexcrate/issues/31).
+Reported as [DerKezorm/nexcrate#31](https://github.com/DerKezorm/nexcrate/issues/31) and fixed in nexcrate 1.14.1. The
+workaround stays for older versions and does no harm on newer ones. In 1.14.0:
 
 `POST /api/v1/titles/series/{ref}/withdraw` without `series` changes nothing when only some seasons were requested:
 `writing.switch_off` returns early because the version's `watch_rule` is already `none` and `apply_rule("none")` always
