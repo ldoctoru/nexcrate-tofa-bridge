@@ -26,12 +26,13 @@ from . import shapes
 from .config import Config
 from .relay import MASK, Relay, field
 from .store import Store
-from .upstream import ArrError, Nexcrate, Tmdb
+from .upstream import ArrError, Nexcrate, Tmdb, tag_label
 
 logger = logging.getLogger("nexbridge")
 
 ORIGIN = "tofa"
 Json = dict[str, Any]
+Places = dict[int, dict[str, Json]]
 
 
 class Bridge:
@@ -86,16 +87,34 @@ class Conn:
         found += [r for r in await self.bridge.nexcrate.root_folders(self.kind) if r.rstrip("/") not in found]
         return found
 
-    async def show(self, title: Json, roots: list[str] | None = None, selected: dict[int, str] | None = None) -> Json:
+    async def places(self) -> Places:
+        """Where nexcrate keeps every title, by TMDB number and version."""
+        rows, labels = await self.bridge.nexcrate.with_paths(self.kind)
+        ids = {tag_label(v["name"]): v["version_id"] for v in await self.versions()}
+        found: Places = {}
+        for row in rows:
+            version = ids.get(labels.get(row["qualityProfileId"], ""))
+            if version:
+                found.setdefault(row["tmdbId"], {})[version] = row
+        return found
+
+    async def show(self, title: Json, roots: list[str] | None = None, selected: dict[int, str] | None = None,
+                   places: Places | None = None) -> Json:  # fmt: skip
         roots = await self.roots() if roots is None else roots
         selected = self.bridge.store.selected(self.kind) if selected is None else selected
+        places = await self.places() if places is None else places
         chosen, root = self.chosen(title, selected), roots[0] if roots else None
+        known = places.get(shapes.ref_number(title, "tmdb") or 0, {})
+        place = known.get(chosen["version_id"]) if chosen else None
         if self.kind == "movie":
-            return shapes.movie(title, self.of(title), chosen, root)
+            if not (place or {}).get("movieFile"):
+                # "Has a file" counts every version, so the path comes from the one that has it.
+                place = next((row for row in known.values() if row.get("movieFile")), place)
+            return shapes.movie(title, self.of(title), chosen, root, place)
         tvdb, tmdb = shapes.ref_number(title, "tvdb"), shapes.ref_number(title, "tmdb")
         if tvdb and tmdb:
             self.bridge.store.remember_tvdb(tmdb, tvdb)
-        return shapes.series(title, chosen, root)
+        return shapes.series(title, chosen, root, place)
 
     async def find(self, number: int) -> Json | None:
         ref = f"tmdb:{number}" if self.kind == "movie" else f"tvdb:{number}"
@@ -431,7 +450,8 @@ def number_in(term: str, source: str) -> int | None:
 
 async def listing(conn: Conn) -> list[Json]:
     roots, selected = await conn.roots(), conn.bridge.store.selected(conn.kind)
-    return [await conn.show(t, roots, selected) for t in await conn.everything()]
+    places = await conn.places()
+    return [await conn.show(t, roots, selected, places) for t in await conn.everything()]
 
 
 @movies.get("/movie")

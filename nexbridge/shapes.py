@@ -45,7 +45,15 @@ def poster(path: str | None) -> list[dict[str, Any]]:
     return [{"coverType": "poster", "url": url, "remoteUrl": url}]
 
 
-def _common(title: dict[str, Any], chosen: dict[str, Any] | None, root: str | None) -> dict[str, Any]:
+def folder(place: dict[str, Any] | None) -> str | None:
+    """The title's own folder. None when nexcrate knows none, or names a whole library folder instead."""
+    path = ((place or {}).get("path") or "").rstrip("/")
+    return path if path and path != ((place or {}).get("rootFolderPath") or "").rstrip("/") else None
+
+
+def _common(
+    title: dict[str, Any], chosen: dict[str, Any] | None, root: str | None, place: dict[str, Any] | None
+) -> dict[str, Any]:
     name = title["name"] or title["ref"]
     return {
         "title": name,
@@ -54,8 +62,8 @@ def _common(title: dict[str, Any], chosen: dict[str, Any] | None, root: str | No
         "imdbId": imdb(title),
         "overview": (title.get("about") or {}).get("overview"),
         "monitored": bool(chosen and chosen["monitored"]),
-        "path": None,
-        "rootFolderPath": root,
+        "path": folder(place),
+        "rootFolderPath": (place or {}).get("rootFolderPath") or root,
         "qualityProfileId": profile_id(chosen["version_id"]) if chosen else 0,
         "tags": [],
         "added": (chosen or {}).get("imported_at") or "1970-01-01T00:00:00Z",
@@ -63,12 +71,19 @@ def _common(title: dict[str, Any], chosen: dict[str, Any] | None, root: str | No
     }
 
 
-def movie(title: dict[str, Any], versions: list[dict[str, Any]], chosen: dict[str, Any] | None, root: str | None):
+def movie(
+    title: dict[str, Any],
+    versions: list[dict[str, Any]],
+    chosen: dict[str, Any] | None,
+    root: str | None,
+    place: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     tmdb = ref_number(title, "tmdb")
+    file = (place or {}).get("movieFile")
     # As in Radarr after a profile change: the movie has a file while a better one is still wanted.
     size = sum(v["size_bytes"] or 0 for v in versions)
     has_file = size > 0 or any(v["state"] in HAS_FILE for v in versions)
-    return {
+    out = {
         "id": tmdb,
         "tmdbId": tmdb,
         "titleSlug": str(tmdb),
@@ -79,11 +94,19 @@ def movie(title: dict[str, Any], versions: list[dict[str, Any]], chosen: dict[st
         "status": "released",
         "isAvailable": True,
         "statistics": {"movieFileCount": int(has_file), "sizeOnDisk": size},
-        **_common(title, chosen, root),
+        **_common(title, chosen, root, place),
     }
+    if has_file and file:
+        # One file per movie is shown, so the movie's number serves for it too.
+        out["movieFileId"] = tmdb
+        out["movieFile"] = {"id": tmdb, "movieId": tmdb}
+        out["movieFile"] |= {k: file[k] for k in ("path", "relativePath", "size")}
+    return out
 
 
-def series(title: dict[str, Any], chosen: dict[str, Any] | None, root: str | None) -> dict[str, Any]:
+def series(
+    title: dict[str, Any], chosen: dict[str, Any] | None, root: str | None, place: dict[str, Any] | None = None
+) -> dict[str, Any]:
     tvdb = ref_number(title, "tvdb")
     seasons = []
     total = 0
@@ -126,7 +149,7 @@ def series(title: dict[str, Any], chosen: dict[str, Any] | None, root: str | Non
             "sizeOnDisk": (chosen or {}).get("size_bytes") or 0,
             "percentOfEpisodes": percent(counts["have"], counts["aired"]),
         },
-        **_common(title, chosen, root),
+        **_common(title, chosen, root, place),
     }
 
 
